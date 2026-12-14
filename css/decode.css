@@ -91,7 +91,7 @@
 .d-meter i {
   display: block;
   height: 100%;
-  background: linear-gradient(#fc8950, #bd361b);
+  background: linear-gradient(#ffb63d, #ff8b0a 55%, #e77300);
   border-radius: 20px;
 }
 .m1 i {
@@ -1056,4 +1056,34 @@
 }
 .choosing * {
   animation-play-state: paused !important;
+}
+
+.d-meter.m0 {
+  color: #bd5900;
+}
+.d-meter.m0 span {
+  font-weight: 850;
+  color: #cf6000;
+}
+.d-meter.m0::before {
+  content: "♥";
+  position: absolute;
+  left: -54px;
+  top: 3px;
+  width: 56px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  background: #fcebd5;
+  font: bold 51px/1 system-ui;
+  color: #ff8b0a;
+  text-shadow: 0 3px #d86a00;
+}
+.d-stage .bell-choice small {
+  font-size: 15px;
+  line-height: 1.1;
+  padding: 0 6px;
+}
+.wide .bell-choice small {
+  display: none;
 }

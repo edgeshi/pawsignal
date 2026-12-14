@@ -89,10 +89,12 @@ const decodeCards = [
   color,
   pose,
 }));
-const bellPools = [
-  [0, 2, 7, 1, 6],
-  [3, 9, 4, 5, 8],
+// Each domain owns its meaning IDs. A shot can only offer its bell's domains.
+const bellDomains = [
+  { "Social Interactions": [0, 7, 1, 6], "Mental State": [2] },
+  { Nutrition: [3, 9], "Physical Environment": [4], "Body Health": [5, 8] },
 ];
+const bellPools = bellDomains.map((groups) => Object.values(groups).flat());
 const bellNames = ["Happiness", "Health"];
 const bellPositions = [
   [454, 237],
@@ -108,7 +110,7 @@ const lessonFocus = [
   [5, 8, 5],
   [7, 1, 0],
 ];
-const bellFor = (id) => (bellPools[0].includes(id) ? 0 : 1);
+const bellFor = (id) => bellPools.findIndex((pool) => pool.includes(id));
 function startDecode() {
   const focusIds = focusChallenge.length
     ? [...focusChallenge]
@@ -217,7 +219,10 @@ function encounter(g, dog) {
 function updateThought(g) {
   const dog = g.dogs[g.target];
   const bubble = app.querySelector(".dog-thought");
-  const text = dog?.thought || "";
+  const text =
+    dog && dog.wrongUntil < g.time
+      ? "wrong bell to answer"
+      : dog?.thought || "";
   if (bubble.textContent !== text) bubble.textContent = text;
   bubble.hidden = !text;
   if (!text) return;
@@ -354,7 +359,12 @@ function dFooter(g) {
   const setup = bellNames
     .map((name, t) =>
       btn(
-        dBell(t) + "<strong>" + name + " Bell</strong>",
+        dBell(t) +
+          "<strong>" +
+          name +
+          " Bell</strong><small>" +
+          Object.keys(bellDomains[t]).join(" · ") +
+          "</small>",
         "bell:select:" + t,
         "bell-choice " + (type === t ? "picked" : ""),
         `data-place="${t}"`,
@@ -526,7 +536,7 @@ function decodeAction(action, i, j) {
     case "help":
       modal(
         "Using a Meaning Bell",
-        "<p>Drag from a bell toward the route you want. Drag farther to charge a longer shot. Release near the bell to cancel.</p><p>Follow the dots. Orange hearts bounce on orange rails, green crosses on green rails. Other edges stop the ball.</p><p>The first dog you touch gets the question. Pick its meaning to earn 8 points toward that dog’s goal. Fill both meters before time runs out.</p>",
+        "<p>Drag from a bell toward the route you want. Drag farther to charge a longer shot. Release near the bell to cancel.</p><p>Follow the dots. Orange hearts bounce on orange rails, green crosses on green rails. Other edges stop the ball.</p><p>Match the bell to the first dog you hit. Happiness covers Social Interactions and Mental State. Health covers Nutrition, Physical Environment and Body Health. If you use the wrong bell, try again with the other one. Pick its meaning to earn 8 points toward that dog’s goal. Fill both meters before time runs out.</p>",
       );
       break;
     case "select":
@@ -600,13 +610,14 @@ function pointOnBoard(e) {
 }
 function candidateIds(type, id) {
   const pool = bellPools[type];
+  if (!pool?.includes(id)) return [];
   const shuffled = pool.filter((n) => n !== id);
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   const picks = shuffled.slice(0, 3);
-  if (pool.includes(id)) picks[Math.floor(Math.random() * 3)] = id;
+  picks[Math.floor(Math.random() * 3)] = id;
   return picks;
 }
 // The guide and the moving ball share the same route in board coordinates.
@@ -830,9 +841,18 @@ function advanceShot(g, dt) {
 function askDog(g, i, slot) {
   g.target = i;
   const dog = g.dogs[i];
+  const type = g.slots[slot];
+  if (bellFor(dog.id) !== type) {
+    // Use the round countdown so pausing also preserves the feedback.
+    dog.wrongUntil = g.time - 2.5;
+    moveDogs(g, 0);
+    tellDecode("Try the " + bellNames[bellFor(dog.id)] + " Bell.");
+    return;
+  }
+  delete dog.wrongUntil;
   encounter(g, dog);
   moveDogs(g, 0);
-  const ids = candidateIds(bellFor(dog.id), dog.id);
+  const ids = candidateIds(type, dog.id);
   const [x, y] = bellPositions[slot];
   const board = app.querySelector(".d-board");
   const fan = document.createElement("div");
