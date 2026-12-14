@@ -164,7 +164,7 @@ function dOrb(id) {
 }
 function dDog(d) {
   if (d.photo) return `<img class="d-photo" src="${esc(d.photo)}" alt="">`;
-  return `<span class="d-pose pose${decodeCards[d.id].pose}"></span>`;
+  return `<span class="d-pose pose${decodeCards[d.model ?? d.id].pose}"></span>`;
 }
 function dBell(type) {
   return `<span class="d-bell type${type}"><b>${type ? "✚" : "♥"}</b></span>`;
@@ -212,7 +212,7 @@ function encounter(g, dog) {
   const key = dog.customKey || "model-" + dog.id;
   const count = counts[key] || 0;
   if (count >= 2) return;
-  dog.thought = dogThoughts[dog.id][count];
+  dog.thought = (dog.hints || dogThoughts[dog.id])[count];
   counts[key] = count + 1;
   save();
 }
@@ -227,7 +227,7 @@ function updateThought(g) {
   bubble.hidden = !text;
   if (!text) return;
   // Prefer a speech tail beside the muzzle, keeping the three choices clear.
-  const pose = decodeCards[dog.id].pose;
+  const pose = decodeCards[dog.model ?? dog.id].pose;
   const side = [0, 1, 4].includes(pose) ? 1 : -1;
   const mouthY = dog.y - [19, 46, 48, 53, 48, 25][pose];
   const w = bubble.offsetWidth,
@@ -350,6 +350,7 @@ function decodeRoad() {
  <i class="decor tree"></i><i class="decor tunnel"></i><i class="decor flag"></i><i class="decor cubes"></i><i class="decor stones"></i>`;
 }
 function dHeader(g) {
+  if (g.map) return contextHeader(g);
   return `<header class="d-top">${btn("", "backgame", "d-back", 'aria-label="Back to levels"')}<strong class="d-clock">${clock(Math.ceil(g.time))}</strong>
  ${bellNames.map((name, t) => `<div class="d-meter m${t}"><b>${name}</b> <span>${g.values[t]} / ${g.targets[t]}</span><div><i style="width:${Math.min(100, (100 * g.values[t]) / g.targets[t])}%"></i></div></div>`).join("")}
  ${btn(g.paused ? "▶" : "Ⅱ", "bell:pause", "d-pause", 'aria-label="Pause or resume"')}</header>`;
@@ -360,6 +361,9 @@ function dFooter(g) {
     .map((name, t) =>
       btn(
         dBell(t) +
+          (g.map
+            ? `<span class="bell-count">${g.slots.filter((v) => v === t).length}/2</span>`
+            : "") +
           "<strong>" +
           name +
           " Bell</strong><small>" +
@@ -371,18 +375,18 @@ function dFooter(g) {
       ),
     )
     .join("");
-  return `<div class="d-instruction"><strong>${g.running ? "Aim & charge" : "Place both bells"}</strong><br>${g.running ? "Drag farther for more power" : "Drag or tap a + spot"}</div>
+  return `<div class="d-instruction"><strong>${g.running ? "Aim & charge" : g.map ? "Place four bells" : "Place both bells"}</strong><br>${g.running ? "Drag farther for more power" : "Drag or tap a + spot"}</div>
  ${g.running ? '<div class="power">Power <meter min="0" max="1" value="0"></meter> <output>0%</output></div>' : setup}
- <div class="bank-key"><b><i>♥</i> Orange　<i>✚</i> Green</b><br>Same color bounces · Other color stops</div>
- ${btn(g.running ? "How to play" : "Start ▶", g.running ? "bell:help" : "bell:start", "d-start", !g.running && (!g.slots.includes(0) || !g.slots.includes(1)) ? "disabled" : "")}`;
+ <div class="bank-key"><b><i>♥</i> Orange　<i>✚</i> Green</b><br>${g.map ? "Bounce off matching glowing objects" : "Same color bounces · Other color stops"}</div>
+ ${btn(g.running ? "How to play" : "Start ▶", g.running ? "bell:help" : "bell:start", "d-start", !g.running && (g.map ? !contextReady(g) : !g.slots.includes(0) || !g.slots.includes(1)) ? "disabled" : "")}`;
 }
 function renderDecode() {
   const g = game;
-  app.innerHTML = `<main class="d-screen"><div class="d-stage">${dHeader(g)}
+  app.innerHTML = `<main class="d-screen"><div class="d-stage${g.map ? " contextual" : ""}">${dHeader(g)}
  ${btn("☰ Guide", "bell:collapse", "show-guide")}
  <aside class="d-guide"><div class="guide-tools"><strong>Guide</strong>${btn('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>', "bell:search", "guide-search", 'aria-label="Search guide"')}${btn("‹", "bell:collapse", "", 'aria-label="Collapse guide"')}</div><input hidden id="guide-query" type="search" placeholder="Search this bell…" aria-label="Search this bell"><section id="d-guide-body">${decodeGuide()}</section>${btn("📖 Learning Note", "notes", "d-notes")}</aside>
- <section class="d-board">${decodeRoad()}${drawRails()}
- ${g.dogs.map((d, i) => btn(dDog(d) + `<small>${esc(d.label || decodeCards[d.id].behavior)}</small>`, "bell:dog:" + i, "d-dog", `data-dog="${i}"`)).join("")}
+ <section class="d-board">${g.map ? contextBoard(g) : decodeRoad() + drawRails()}
+ ${g.dogs.map((d, i) => btn((d.fixed ? "" : dDog(d)) + `<small>${esc(d.label || decodeCards[d.id].behavior)}</small>`, "bell:dog:" + i, "d-dog" + (d.fixed ? " painted" : ""), `data-dog="${i}"`)).join("")}
  <div class="dog-thought" role="status" hidden></div><div class="d-slots"></div><div class="d-message" role="status"></div></section>
  <footer class="d-tray">${dFooter(g)}</footer></div></main>`;
   app.querySelector("#guide-query").oninput = (e) => {
@@ -390,6 +394,16 @@ function renderDecode() {
     filterGuide();
   };
   sizeDecode();
+  if (g.map) {
+    g.paths = [...app.querySelectorAll(".map-routes path")];
+    for (const path of g.paths) path.lengthPx = path.getTotalLength();
+    g.nodes = [...app.querySelectorAll(".d-dog")];
+    spaceContextDogs(g);
+    drawSlots();
+    moveDogs(g, 0);
+    tellDecode("Place two Happiness Bells and two Health Bells");
+    return;
+  }
   const path = app.querySelector("#d-track");
   g.length = path.getTotalLength();
   g.path = path;
@@ -425,10 +439,13 @@ function tellDecode(message) {
 }
 function drawSlots() {
   const g = game;
-  app.querySelector(".d-slots").innerHTML = bellPositions
+  app.querySelector(".d-slots").innerHTML = (g.positions || bellPositions)
     .map(([x, y], i) => {
       const type = g.slots[i];
-      if (type == null && g.running) return "";
+      if (type == null && g.running)
+        return g.map
+          ? `<i class="empty-pad" style="left:${x}px;top:${y}px"></i>`
+          : "";
       return btn(
         type == null ? "+" : dBell(type),
         "bell:slot:" + i,
@@ -441,12 +458,29 @@ function drawSlots() {
 }
 function moveDogs(g, delta) {
   g.dogs.forEach((d, i) => {
+    if (d.hit && d.returnAt != null && g.time <= d.returnAt) {
+      delete d.returnAt;
+      d.hit = false;
+      const node = g.nodes[i];
+      node.disabled = false;
+      node.className = "d-dog";
+      node.innerHTML = dDog(d) + "<small></small>";
+      delete node.dataset.zone;
+    }
     if (d.hit) return;
-    d.progress = (d.progress + delta / (65 - 7 * level)) % 1;
-    const pt = g.path.getPointAtLength(d.progress * g.length);
-    d.x = pt.x;
-    d.y = pt.y;
+    if (g.map) contextMove(g, d, delta);
+    else {
+      d.progress = (d.progress + delta / (65 - 7 * level)) % 1;
+      const pt = g.path.getPointAtLength(d.progress * g.length);
+      d.x = pt.x;
+      d.y = pt.y;
+    }
     const node = g.nodes[i];
+    if (g.map && node.dataset.zone !== String(d.zone)) {
+      node.dataset.zone = d.zone;
+      node.querySelector("small").textContent =
+        d.zone + 1 + " · " + (d.label || decodeCards[d.id].behavior);
+    }
     node.style.left = d.x + "px";
     node.style.top = d.y + "px";
     node.classList.toggle("targeted", g.target === i);
@@ -459,7 +493,13 @@ function runDecode(g) {
     if (game !== g || page !== "game" || !g.running) return;
     const dt = (now - last) / 1000;
     last = now;
-    if (!dialog.open && !g.paused && !g.question && !g.archive) {
+    if (
+      !dialog.open &&
+      !g.paused &&
+      !g.question &&
+      !g.collection &&
+      !g.archive
+    ) {
       g.time = Math.max(0, g.time - dt);
       app.querySelector(".d-clock").textContent = clock(Math.ceil(g.time));
       if (!g.time) {
@@ -476,6 +516,7 @@ function runDecode(g) {
 function setBell(slot, type) {
   const g = game;
   if (g.running) return;
+  if (g.map) return placeContext(g, slot, type);
   const old = g.slots.indexOf(type);
   if (old !== -1) g.slots[old] = g.slots[slot];
   g.slots[slot] = type;
@@ -490,6 +531,8 @@ function setBell(slot, type) {
 function decodeAction(action, i, j) {
   const g = game;
   switch (action) {
+    case "continueABC":
+      return closeABC(g);
     case "personal":
       personalBehavior = personalBehavior === i ? -1 : i;
       challenge();
@@ -534,6 +577,13 @@ function decodeAction(action, i, j) {
       break;
     }
     case "help":
+      if (g.map) {
+        modal(
+          "Reinterpret in Context",
+          "<p>Place two bells of each color. Tap a placed bell to move it. Drag from a bell to aim and charge, then release.</p><p>Orange hearts bounce off orange objects. Green crosses bounce off green objects. Other objects stop the ball.</p><p>The number beside each dog shows its zone. The first dog you hit decides the question and zone. Match its meaning for +8. Reach all four goals.</p>",
+        );
+        break;
+      }
       modal(
         "Using a Meaning Bell",
         "<p>Drag from a bell toward the route you want. Drag farther to charge a longer shot. Release near the bell to cancel.</p><p>Follow the dots. Orange hearts bounce on orange rails, green crosses on green rails. Other edges stop the ball.</p><p>Match the bell to the first dog you hit. Happiness covers Social Interactions and Mental State. Health covers Nutrition, Physical Environment and Body Health. If you use the wrong bell, try again with the other one. Pick its meaning to earn 8 points toward that dog’s goal. Fill both meters before time runs out.</p>",
@@ -547,7 +597,13 @@ function decodeAction(action, i, j) {
       if (!g.running) setBell(i, g.selected);
       break;
     case "start":
-      if (g.running || !g.slots.includes(0) || !g.slots.includes(1)) return;
+      if (
+        g.running ||
+        (g.map && !contextReady(g)) ||
+        !g.slots.includes(0) ||
+        !g.slots.includes(1)
+      )
+        return;
       g.running = true;
       if (g.target != null) encounter(g, g.dogs[g.target]);
       drawSlots();
@@ -646,10 +702,12 @@ function route(a, e) {
   dy /= distance;
   const power = Math.min(1, distance / 220);
   let left = power * 1620;
-  let [x, y] = bellPositions[a.slot];
+  let [x, y] = (a.round.positions || bellPositions)[a.slot];
   // Start at the mouth, along the first leg even when the shot banks.
   x += dx * 38;
   y += dy * 38;
+  if (a.round.map)
+    return contextRoute(a.round, x, y, dx, dy, left, a.type, power);
   const points = [{ x, y }];
   while (left > 0.01) {
     const tx = dx ? ((dx > 0 ? 1370 : 20) - x) / dx : Infinity;
@@ -768,7 +826,7 @@ document.addEventListener("pointerup", (e) => {
     return;
   if (a.placing) {
     const { x, y } = pointOnBoard(e);
-    const slot = bellPositions.findIndex(
+    const slot = (game.positions || bellPositions).findIndex(
       ([sx, sy]) => Math.hypot(sx - x, sy - y) < 80,
     );
     game.selected = a.type;
@@ -811,8 +869,9 @@ function advanceShot(g, dt) {
         y = dog.y - 30 - shot.y;
       const along = x * dx + y * dy,
         side = x * dy - y * dx;
-      if (Math.abs(side) > 52) return;
-      const half = Math.sqrt(52 ** 2 - side ** 2),
+      const radius = g.map ? 42 : 52;
+      if (Math.abs(side) > radius) return;
+      const half = Math.sqrt(radius ** 2 - side ** 2),
         entry = Math.max(0, along - half);
       if (along + half >= 0 && entry <= step && entry < first) {
         first = entry;
@@ -853,14 +912,15 @@ function askDog(g, i, slot) {
   encounter(g, dog);
   moveDogs(g, 0);
   const ids = candidateIds(type, dog.id);
-  const [x, y] = bellPositions[slot];
+  const [x, y] = (g.positions || bellPositions)[slot];
   const board = app.querySelector(".d-board");
   const fan = document.createElement("div");
   fan.className = "meaning-fan";
   fan.setAttribute("role", "group");
   fan.setAttribute("aria-label", "Choose a meaning");
   // Keep the fan opposite the hit dog when there is space below.
-  const direction = y < 350 && dog.y < y && Math.abs(dog.x - x) < 225 ? 1 : -1;
+  const direction =
+    y < 213 || (y < 338 && dog.y < y && Math.abs(dog.x - x) < 225) ? 1 : -1;
   const source = board.querySelector('[data-slot="' + slot + '"]');
   source.classList.add("casting");
   source.querySelector(".d-bell").style.transform =
@@ -868,11 +928,14 @@ function askDog(g, i, slot) {
   const obstacles = [[x, y, 56, 54]];
   fan.innerHTML = ids
     .map((id, n) => {
-      const left = x + (n - 1) * 122;
+      const left = Math.max(190, Math.min(1200, x)) + (n - 1) * 122;
       const top = y + direction * (n === 1 ? 169 : 109);
       obstacles.push([left, top + 15, 65, 62]);
       return btn(
-        dOrb(id) + "<small>" + decodeCards[id].meaning + "</small>",
+        dOrb(id) +
+          "<small>" +
+          (dog.answer && id === dog.id ? dog.answer : decodeCards[id].meaning) +
+          "</small>",
         "bell:answer:" + id,
         "d-option",
         `style="left:${left}px;top:${top}px"`,
@@ -883,8 +946,10 @@ function askDog(g, i, slot) {
   g.question = { i, ids, fan, source, obstacles };
   updateThought(g);
   board.classList.add("choosing");
-  const label = dog.label || decodeCards[dog.id].behavior;
-  tellDecode(label + " · Choose a meaning");
+  const label =
+    (g.map ? g.map.names[dog.zone] + " · " : "") +
+    (dog.label || decodeCards[dog.id].behavior);
+  tellDecode(label + (dog.cue ? " · " + dog.cue : "") + " · Choose a meaning");
   fan.querySelector("button").focus({ preventScroll: true });
 }
 function answerDog(g, id) {
@@ -908,10 +973,30 @@ function answerDog(g, id) {
   node.className = "d-dog decoded";
   node.disabled = true;
   node.innerHTML = dOrb(id) + `<em>+8 ${type ? "✚" : "♥"}</em>`;
-  g.values[type] += 8;
+  const meterIndex = g.map ? d.zone * 2 + type : type;
+  // A bonus hit in an already completed zone must not exhaust another zone's supply.
+  if (g.map && !d.fixed && g.values[meterIndex] >= g.targets[meterIndex]) {
+    d.returnAt = g.time - 2;
+  }
+  g.values[meterIndex] += 8;
+  if (g.map) {
+    const k = historyMeaning[id];
+    g.usedOrbs[k] = (g.usedOrbs[k] || 0) + 1;
+    g.wave = Math.min(9, g.dogs.filter((d) => d.hit).length);
+  }
   app.querySelector(".d-top").outerHTML = dHeader(g);
-  tellDecode(card.meaning + " · " + (d.label ? d.label : card.why));
-  if (g.values.every((v, t) => v >= g.targets[t])) finishDecode(true);
+  tellDecode(
+    (g.map ? g.map.names[d.zone] + " +8 · " : "") +
+      card.meaning +
+      " · " +
+      (d.label ? d.label : card.why),
+  );
+  const won = g.values.every((v, t) => v >= g.targets[t]);
+  if (g.mode === 2) {
+    if (d.answer) tellDecode(g.map.names[d.zone] + " +8 · " + d.answer);
+    return openABC(g, d, won);
+  }
+  if (won) finishDecode(true);
 }
 function finishDecode(success) {
   const g = game;
@@ -925,6 +1010,34 @@ function finishDecode(success) {
         `<li>${esc(d.label || decodeCards[d.id].behavior)} → ${decodeCards[d.id].meaning}</li>`,
     )
     .join("");
+  if (g.map) {
+    dialog.querySelector(".modal p").innerHTML =
+      g.map.names
+        .map(
+          (n, z) =>
+            n +
+            " · " +
+            bellNames
+              .map(
+                (name, t) =>
+                  name + " " + g.values[2 * z + t] + "/" + g.targets[2 * z + t],
+              )
+              .join(" · "),
+        )
+        .join("<br>") +
+      "<br>" +
+      (success
+        ? "All four goals met! Response level unlocked."
+        : "Try again to reach all four goals.");
+    dialog.addEventListener(
+      "close",
+      () => {
+        if (game === g && page === "game") go("hub");
+      },
+      { once: true },
+    );
+    return;
+  }
   dialog.querySelector(".modal p").innerHTML =
     `Happiness ${g.values[0]} / ${g.targets[0]} · Health ${g.values[1]} / ${g.targets[1]}<br>${success ? "Both goals reached!" : "Try again to reach both goals."}`;
   dialog

@@ -136,6 +136,8 @@ function hubControls(gold) {
   });
   html += hot(220, 778, 875, 114, "Personalized Routine", "routine");
   const box = (x, y, w, h) => bounds(x + offset, y, w, h);
+  if (scenario === 0 && stage === 2)
+    html += `<div class="scenario-name" style="${box(1391, 145, 258, 116)}"><b>School Day</b>Context: School Gate, Reading Garden</div>`;
   if (scenario !== 0) {
     const [x, y] = [
       [0, 0],
@@ -145,7 +147,7 @@ function hubControls(gold) {
       [500, 590],
     ][scenario];
     html += `<div class="scenario-art" style="${box(1127, 126, 257, 191)};background-position:-${(100 * (x + offset)) / screens[gold ? "response" : "context"][0]}cqw -${(100 * y) / 1724}cqw"></div>
- <div class="scenario-name" style="${box(1391, 145, 258, 116)}"><b>${scenarios[scenario]}</b>Context: ${contexts[scenario]}</div>`;
+ <div class="scenario-name" style="${box(1391, 145, 258, 116)}"><b>${scenarios[scenario]}</b>Context: ${stage === 2 ? contextMaps[scenario].names.join(", ") : contexts[scenario]}</div>`;
   }
   html +=
     hot(1143 + offset, 340, 54, 59, "Previous level", "level:-1") +
