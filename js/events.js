@@ -233,27 +233,6 @@ function action(value) {
         `<p>Same behavior, different antecedent and consequence.</p><div class="grid">${game.zones.map((z) => `<div class="box"><h3>${z.name}</h3><p><b>A</b> · ${z.a}</p><p><b>B</b> · Play Bow</p><p><b>C</b> · ${z.c}</p><p>${orb(z.dogs[0].answer)} ${orbs[z.dogs[0].answer]}</p></div>`).join("")}</div>`,
       );
       break;
-    case "need":
-      applyCard(n);
-      break;
-    case "rhythm": {
-      const elapsed = (performance.now() - game.rhythm.start) % 1550,
-        need = game.zones[0].needs[game.rhythm.i],
-        perfect = elapsed > 620 && elapsed < 980,
-        bonus = perfect ? 16 : 6;
-      need.time += bonus;
-      game.happiness = Math.min(100, game.happiness + (perfect ? 8 : 3));
-      for (const id of [0, 1])
-        game.usedCards[id] = (game.usedCards[id] || 0) + 1;
-      dialog.close();
-      game.message =
-        (perfect ? "Perfect!" : "Good try!") +
-        " +" +
-        bonus +
-        " seconds for this need.";
-      render();
-      break;
-    }
     case "notes":
       notes();
       break;

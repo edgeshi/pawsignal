@@ -356,6 +356,7 @@ function dHeader(g) {
  ${btn(g.paused ? "▶" : "Ⅱ", "bell:pause", "d-pause", 'aria-label="Pause or resume"')}</header>`;
 }
 function dFooter(g) {
+  if (g.care && g.running) return responseTray(g);
   const type = g.selected;
   const setup = bellNames
     .map((name, t) =>
@@ -455,6 +456,8 @@ function drawSlots() {
     })
     .join("");
   app.querySelector(".d-tray").innerHTML = dFooter(g);
+  if (g.care && g.running)
+    app.querySelector(".d-stage").classList.add("caring");
 }
 function moveDogs(g, delta) {
   g.dogs.forEach((d, i) => {
@@ -498,6 +501,7 @@ function runDecode(g) {
       !g.paused &&
       !g.question &&
       !g.collection &&
+      !g.care?.beat &&
       !g.archive
     ) {
       g.time = Math.max(0, g.time - dt);
@@ -506,6 +510,7 @@ function runDecode(g) {
         finishDecode(false);
         return;
       }
+      if (g.care) tickCare(g, dt);
       moveDogs(g, dt);
       if (g.flying) advanceShot(g, dt);
     }
@@ -531,6 +536,10 @@ function setBell(slot, type) {
 function decodeAction(action, i, j) {
   const g = game;
   switch (action) {
+    case "careTarget":
+      return useCareCard(g, g.care.choice, i);
+    case "care":
+      return careAction(g, i);
     case "continueABC":
       return closeABC(g);
     case "personal":
@@ -579,8 +588,8 @@ function decodeAction(action, i, j) {
     case "help":
       if (g.map) {
         modal(
-          "Reinterpret in Context",
-          "<p>Place two bells of each color. Tap a placed bell to move it. Drag from a bell to aim and charge, then release.</p><p>Orange hearts bounce off orange objects. Green crosses bounce off green objects. Other objects stop the ball.</p><p>The number beside each dog shows its zone. The first dog you hit decides the question and zone. Match its meaning for +8. Reach all four goals.</p>",
+          g.care ? "Care for Their Needs" : "Reinterpret in Context",
+          "<p>Place two bells of each color. Tap a placed bell to move it. Drag from a bell to aim and charge, then release.</p><p>Orange hearts bounce off orange objects. Green crosses bounce off green objects. Other objects stop the ball.</p><p>The number beside each dog shows its zone. The first dog you hit decides the question and zone. " + (g.care ? "Match a meaning, then drag one Activity card onto a timed orb. All matching orbs inside the teal oval earn 5 points each. A burst costs 5. Only the activity used recharges for 30 seconds." : "Match its meaning for +8.") + " Reach all four goals.</p>",
         );
         break;
       }
@@ -613,7 +622,8 @@ function decodeAction(action, i, j) {
       runDecode(g);
       break;
     case "dog":
-      if (g.question || g.paused || g.flying || g.dogs[i].hit) return;
+      if (g.care?.beat || g.question || g.paused || g.flying || g.dogs[i].hit)
+        return;
       if (g.holding) return;
       g.target = i;
       encounter(g, g.dogs[i]);
@@ -767,6 +777,8 @@ document.addEventListener("pointerdown", (e) => {
     !src ||
     e.button !== 0 ||
     bellGesture ||
+    game.care?.beat ||
+    game.collection ||
     game.question ||
     game.paused ||
     game.flying ||
@@ -818,6 +830,8 @@ document.addEventListener("pointerup", (e) => {
   if (
     page !== "game" ||
     game !== a.round ||
+    game.care?.beat ||
+    game.collection ||
     game.question ||
     game.paused ||
     dialog.open ||
@@ -975,10 +989,15 @@ function answerDog(g, id) {
   node.innerHTML = dOrb(id) + `<em>+8 ${type ? "✚" : "♥"}</em>`;
   const meterIndex = g.map ? d.zone * 2 + type : type;
   // A bonus hit in an already completed zone must not exhaust another zone's supply.
-  if (g.map && !d.fixed && g.values[meterIndex] >= g.targets[meterIndex]) {
+  if (
+    g.map &&
+    !g.care &&
+    !d.fixed &&
+    g.values[meterIndex] >= g.targets[meterIndex]
+  ) {
     d.returnAt = g.time - 2;
   }
-  g.values[meterIndex] += 8;
+  if (!g.care) g.values[meterIndex] += 8;
   if (g.map) {
     const k = historyMeaning[id];
     g.usedOrbs[k] = (g.usedOrbs[k] || 0) + 1;
@@ -986,12 +1005,16 @@ function answerDog(g, id) {
   }
   app.querySelector(".d-top").outerHTML = dHeader(g);
   tellDecode(
-    (g.map ? g.map.names[d.zone] + " +8 · " : "") +
+    (g.map ? g.map.names[d.zone] + (g.care ? " · " : " +8 · ") : "") +
       card.meaning +
       " · " +
       (d.label ? d.label : card.why),
   );
   const won = g.values.every((v, t) => v >= g.targets[t]);
+  if (g.care) {
+    startNeed(g, d, i);
+    return openABC(g, d, false);
+  }
   if (g.mode === 2) {
     if (d.answer) tellDecode(g.map.names[d.zone] + " +8 · " + d.answer);
     return openABC(g, d, won);
@@ -1027,7 +1050,9 @@ function finishDecode(success) {
         .join("<br>") +
       "<br>" +
       (success
-        ? "All four goals met! Response level unlocked."
+        ? g.care
+          ? "All four goals met and all needs fulfilled!"
+          : "All four goals met! Response level unlocked."
         : "Try again to reach all four goals.");
     dialog.addEventListener(
       "close",

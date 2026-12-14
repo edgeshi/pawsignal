@@ -171,7 +171,14 @@ contextMaps[2].paths.push(
   "M1250 598 L1034 598 L1171 432 L1133 360 Q1095 309 1037 348 Q946 415 838 349 L867 292 L746 218 L78 123",
 );
 const historyMeaning = [0, 1, 2, 3, 4, 5, 6, 7, 6, 3];
-function startContext() {
+const careMaps = [
+  "assets/gold-school.webp",
+  "assets/gold-play.webp",
+  "assets/gold-travel.webp",
+  "assets/gold-home.webp",
+  "assets/gold-vet.webp",
+];
+function startContext(mode = 2) {
   const map = contextMaps[scenario],
     sx = 1390 / map.size[0],
     sy = 600 / map.size[1];
@@ -207,7 +214,8 @@ function startContext() {
     }
   }
   game = {
-    mode: 2,
+    mode,
+    care: mode === 3 ? { cool: {}, page: 0, choice: null } : null,
     map,
     positions,
     sx,
@@ -218,9 +226,9 @@ function startContext() {
     guide: 0,
     target: null,
     values: [60, 50, 60, 50],
-    targets: [68, 58, 68, 58].map(
+    targets: (mode === 3 ? [65,55,65,55] : [68,58,68,58]).map(
       (v, i) =>
-        v + 8 * (level === 2 || (level === 1 && (i === 0 || i === 3)) ? 1 : 0),
+        v + (mode === 3 ? 5 : 8) * (level === 2 || (level === 1 && (i === 0 || i === 3)) ? 1 : 0),
     ),
     time: 150 - level * 15,
     running: false,
@@ -242,10 +250,10 @@ function startContext() {
   renderDecode();
 }
 function contextBoard(g) {
-  return `<img draggable="false" class="map-art" src="${g.map.file}" alt="${g.map.names.join(" and ")}"><svg class="map-routes" preserveAspectRatio="none" viewBox="0 0 1390 600" aria-hidden="true">${g.map.paths.map((d) => `<path d="${d}" fill="none"/>`).join("")}${g.objects.map((o) => `<ellipse cx="${o.x}" cy="${o.y}" rx="${o.rx - 7}" ry="${o.ry - 7}" fill="none" stroke="${ballColors[o.type]}" stroke-width="3" opacity=".68"/>`).join("")}</svg>`;
+  return `<img draggable="false" class="map-art" src="${g.care ? careMaps[scenario] : g.map.file}" alt="${g.map.names.join(" and ")}"><svg class="map-routes" preserveAspectRatio="none" viewBox="0 0 1390 600" aria-hidden="true">${g.map.paths.map((d) => `<path d="${d}" fill="none"/>`).join("")}${g.objects.map((o) => `<ellipse cx="${o.x}" cy="${o.y}" rx="${o.rx - 7}" ry="${o.ry - 7}" fill="none" stroke="${ballColors[o.type]}" stroke-width="3" opacity=".68"/>`).join("")}</svg>`;
 }
 function contextHeader(g) {
-  return `<header class="d-top context-head">${btn("←", "backgame", "context-back", 'aria-label="Back to levels"')}<div class="context-title"><b>2 · ${scenarios[scenario]}</b><small>Reinterpret in Context · 2-${level + 1}</small></div><strong class="d-clock">${clock(Math.ceil(g.time))}</strong>${g.map.names
+  return `<header class="d-top context-head">${btn("←", "backgame", "context-back", 'aria-label="Back to levels"')}<div class="context-title"><b>${g.mode} · ${scenarios[scenario]}</b><small>${g.care ? "Care for Their Needs" : "Reinterpret in Context"} · ${g.mode}-${level + 1}</small></div><strong class="d-clock">${clock(Math.ceil(g.time))}</strong>${g.map.names
     .map(
       (name, z) =>
         `<section><b>${z + 1} · ${name}</b>${bellNames

@@ -468,7 +468,7 @@ function finishProfileEdit() {
   renderProfile();
 }
 function companionAction(action, i, j) {
-  const inDecode = page === "game" && game.mode <= 2;
+  const inDecode = page === "game" && !!game.nodes;
   if (inDecode && (action === "health" || action === "meanings")) {
     game.guide = Number(action === "health");
     refreshArchive();
