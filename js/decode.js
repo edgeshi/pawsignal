@@ -165,7 +165,7 @@ function dDog(d) {
   return `<span class="d-pose pose${decodeCards[d.id].pose}"></span>`;
 }
 function dBell(type) {
-  return `<span class="d-bell type${type}"></span>`;
+  return `<span class="d-bell type${type}"><b>${type ? "✚" : "♥"}</b></span>`;
 }
 const dogThoughts = [
   ["I bet you can’t catch me!", "I’ll bounce first. Your turn!"],
@@ -221,11 +221,68 @@ function updateThought(g) {
   if (bubble.textContent !== text) bubble.textContent = text;
   bubble.hidden = !text;
   if (!text) return;
-  const x = Math.min(1210, Math.max(180, dog.x));
+  // Prefer a speech tail beside the muzzle, keeping the three choices clear.
+  const pose = decodeCards[dog.id].pose;
+  const side = [0, 1, 4].includes(pose) ? 1 : -1;
+  const mouthY = dog.y - [19, 46, 48, 53, 48, 25][pose];
+  const w = bubble.offsetWidth,
+    h = bubble.offsetHeight;
+  const center = Math.max(
+    w / 2 + 10,
+    Math.min(1380 - w / 2, dog.x + side * 32),
+  );
+  const options = [
+    [dog.x + side * (79 + w / 2), mouthY, side > 0 ? "right" : "left"],
+    [center, dog.y - 104 - h / 2, "above"],
+    [center, dog.y + 55 + h / 2, "below"],
+    [dog.x - side * (79 + w / 2), mouthY, side > 0 ? "left" : "right"],
+  ];
+  const clear = ([x, y]) =>
+    x - w / 2 >= 5 &&
+    x + w / 2 <= 1385 &&
+    y - h / 2 >= 4 &&
+    y + h / 2 <= 596 &&
+    (!g.question ||
+      g.question.obstacles.every(
+        ([cx, cy, rx, ry]) =>
+          Math.abs(cx - x) > rx + w / 2 || Math.abs(cy - y) > ry + h / 2,
+      ));
+  const [x, y, position] = options.find(clear) || options[dog.y < 190 ? 2 : 1];
   bubble.style.left = x + "px";
-  bubble.style.top = (dog.y < 190 ? dog.y + 47 : dog.y - 108) + "px";
-  bubble.style.setProperty("--tip", dog.x - x + "px");
-  bubble.classList.toggle("below", dog.y < 190);
+  bubble.style.top = y + "px";
+  bubble.dataset.position = position;
+  bubble.style.setProperty(
+    "--tip",
+    Math.max(24 - w / 2, Math.min(w / 2 - 24, dog.x + side * 32 - x)) + "px",
+  );
+}
+const archiveContexts = [
+  "Ball appears Fetch begins Wakes up Walks away",
+  "Bowl appears Approaches bowl Loud crowd Backs away",
+  "Walk ends Falls asleep Doorbell rings Watches door",
+];
+function filterGuide() {
+  const q = (game.query || "").trim().toLowerCase();
+  let found = 0;
+  for (const row of app.querySelectorAll(".archive-scroll [data-index]")) {
+    row.hidden = !row.dataset.index.toLowerCase().includes(q);
+    if (!row.hidden) found++;
+  }
+  const matches = app.querySelector("#guide-results");
+  matches.innerHTML = q
+    ? decodeCards
+        .filter(
+          (c) =>
+            bellFor(c.id) === game.guide &&
+            (c.behavior + " " + c.meaning + " " + c.why)
+              .toLowerCase()
+              .includes(q),
+        )
+        .map((c) => btn(c.behavior + " · " + c.meaning, "bell:info:" + c.id))
+        .join("")
+    : "";
+  if (!found && !matches.children.length)
+    matches.textContent = "No matches. Try the other bell.";
 }
 function decodeGuide() {
   const tab = game.guide;
@@ -243,18 +300,26 @@ function decodeGuide() {
           return `<section class="archive-entry"><small>MEANING ORB ${col + 1}</small>${btn(body, "companion:both:" + id, "archive-art", `aria-label="${names[id]}" style="${image}"`)}<div>${["Frequency", "Accuracy"].map((label, axis) => btn(label + " " + (score(id, axis) || "–") + "/5", "companion:rate:" + id + ":" + axis)).join("")}</div></section>`;
         })
         .join("");
-      return `<article><div class="archive-dog" role="img" aria-label="${name}" style="background-position:-48px -${[280, 480, 670][row] * 0.61}px"></div>${entries}</article>`;
+      const index = [
+        name,
+        row === 0 ? "Play Bow" : "",
+        ...(tab
+          ? health.slice(row * 2, row * 2 + 2).flat()
+          : [archiveContexts[row], ...meanings.slice(row * 2, row * 2 + 2)]),
+      ].join(" ");
+      return `<article data-index="${esc(index)}"><div class="archive-dog" role="img" aria-label="${name}" style="background-position:-48px -${[280, 480, 670][row] * 0.61}px"></div>${entries}</article>`;
     })
     .join("");
   return `<div class="d-tabs">${bellNames.map((name, t) => btn(name + "<br>Bell", "bell:guide:" + t, tab === t ? "on" : "")).join("")}</div>
  ${btn("Behavior Models & Meaning Orbs　⤢", "bell:archive", "archive-open")}
- <div class="archive-scroll">${rows}${btn("Sources", "companion:sources")}</div>`;
+ <div class="archive-scroll"><div id="guide-results"></div>${rows}${btn("Sources", "companion:sources")}</div>`;
 }
 function refreshArchive() {
   const list = app.querySelector(".archive-scroll");
   const offset = list.scrollTop;
   app.querySelector("#d-guide-body").innerHTML = decodeGuide();
   app.querySelector(".archive-scroll").scrollTop = offset;
+  filterGuide();
   if (!game.archive) return;
   const previous = profileView;
   profileView = game.guide ? "health" : "meanings";
@@ -286,19 +351,34 @@ function dHeader(g) {
 }
 function dFooter(g) {
   const type = g.selected;
-  return `<div class="d-instruction"><strong>${g.running ? "Choose a dog" : "Select a Meaning Bell"}</strong><br>${g.running ? "Hold · Slide · Release" : "Drag to a + or tap a spot"} ${btn("ⓘ", "bell:help", "d-help", 'aria-label="How to play"')}</div>
- ${bellNames.map((name, t) => btn(dBell(t) + `<strong>${name} Bell</strong><small>${t ? "Nutrition / Physical<br>Environment / Health" : "Behavioral Interactions /<br>Mental State"}</small>`, "bell:select:" + t, "bell-choice " + (type === t ? "picked" : ""), `data-place="${t}"`)).join("")}
- <section class="d-preview"><b>Meaning Orbs Preview</b><br>5 possible meanings per bell<div>${bellPools[type].map((id) => btn(dOrb(id), "bell:info:" + id, "", `aria-label="${decodeCards[id].meaning}" title="${decodeCards[id].meaning}"`)).join("")}</div></section>
- ${btn(g.running ? "How to<br>play" : "Start<br>▶", g.running ? "bell:help" : "bell:start", "d-start", !g.running && (!g.slots.includes(0) || !g.slots.includes(1)) ? "disabled" : "")}`;
+  const setup = bellNames
+    .map((name, t) =>
+      btn(
+        dBell(t) + "<strong>" + name + " Bell</strong>",
+        "bell:select:" + t,
+        "bell-choice " + (type === t ? "picked" : ""),
+        `data-place="${t}"`,
+      ),
+    )
+    .join("");
+  return `<div class="d-instruction"><strong>${g.running ? "Aim & charge" : "Place both bells"}</strong><br>${g.running ? "Drag farther for more power" : "Drag or tap a + spot"}</div>
+ ${g.running ? '<div class="power">Power <meter min="0" max="1" value="0"></meter> <output>0%</output></div>' : setup}
+ <div class="bank-key"><b><i>♥</i> Orange　<i>✚</i> Green</b><br>Same color bounces · Other color stops</div>
+ ${btn(g.running ? "How to play" : "Start ▶", g.running ? "bell:help" : "bell:start", "d-start", !g.running && (!g.slots.includes(0) || !g.slots.includes(1)) ? "disabled" : "")}`;
 }
 function renderDecode() {
   const g = game;
   app.innerHTML = `<main class="d-screen"><div class="d-stage">${dHeader(g)}
- <aside class="d-guide">${btn("Guide <span>⌃</span>", "bell:collapse", "d-heading")}<section id="d-guide-body">${decodeGuide()}</section>${btn("📖 Learning Note", "notes", "d-notes")}</aside>
- <section class="d-board">${decodeRoad()}
+ ${btn("☰ Guide", "bell:collapse", "show-guide")}
+ <aside class="d-guide"><div class="guide-tools"><strong>Guide</strong>${btn('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>', "bell:search", "guide-search", 'aria-label="Search guide"')}${btn("‹", "bell:collapse", "", 'aria-label="Collapse guide"')}</div><input hidden id="guide-query" type="search" placeholder="Search this bell…" aria-label="Search this bell"><section id="d-guide-body">${decodeGuide()}</section>${btn("📖 Learning Note", "notes", "d-notes")}</aside>
+ <section class="d-board">${decodeRoad()}${drawRails()}
  ${g.dogs.map((d, i) => btn(dDog(d) + `<small>${esc(d.label || decodeCards[d.id].behavior)}</small>`, "bell:dog:" + i, "d-dog", `data-dog="${i}"`)).join("")}
  <div class="dog-thought" role="status" hidden></div><div class="d-slots"></div><div class="d-message" role="status"></div></section>
  <footer class="d-tray">${dFooter(g)}</footer></div></main>`;
+  app.querySelector("#guide-query").oninput = (e) => {
+    g.query = e.target.value;
+    filterGuide();
+  };
   sizeDecode();
   const path = app.querySelector("#d-track");
   g.length = path.getTotalLength();
@@ -369,14 +449,15 @@ function runDecode(g) {
     if (game !== g || page !== "game" || !g.running) return;
     const dt = (now - last) / 1000;
     last = now;
-    if (!dialog.open && !g.paused && !g.flying && !g.archive) {
+    if (!dialog.open && !g.paused && !g.question && !g.archive) {
       g.time = Math.max(0, g.time - dt);
       app.querySelector(".d-clock").textContent = clock(Math.ceil(g.time));
       if (!g.time) {
         finishDecode(false);
         return;
       }
-      moveDogs(g, g.holding ? 0 : dt);
+      moveDogs(g, dt);
+      if (g.flying) advanceShot(g, dt);
     }
     requestAnimationFrame(frame);
   }
@@ -415,11 +496,24 @@ function decodeAction(action, i, j) {
       break;
     case "guide":
       g.guide = i;
-      app.querySelector("#d-guide-body").innerHTML = decodeGuide();
+      refreshArchive();
+      break;
+    case "search": {
+      const input = app.querySelector("#guide-query");
+      input.hidden = !input.hidden;
+      if (!input.hidden) input.focus();
+      else {
+        input.value = g.query = "";
+        filterGuide();
+      }
+      break;
+    }
+    case "answer":
+      answerDog(g, i);
       break;
     case "collapse":
-      app.querySelector("#d-guide-body").hidden =
-        !app.querySelector("#d-guide-body").hidden;
+      cancelBell();
+      app.querySelector(".d-stage").classList.toggle("wide");
       break;
     case "info": {
       const c = decodeCards[i];
@@ -432,7 +526,7 @@ function decodeAction(action, i, j) {
     case "help":
       modal(
         "Using a Meaning Bell",
-        '<img src="assets/bell-tutorial.webp" style="width:100%" alt="Press and hold the bell, slide to an orb and release to fire."><p>Place one of each bell on two + spots. Tap a dog to lock on, then hold a bell and slide to a meaning. Lift to fire. Each match adds 8 points. Reach both goals before time runs out.</p>',
+        "<p>Drag from a bell toward the route you want. Drag farther to charge a longer shot. Release near the bell to cancel.</p><p>Follow the dots. Orange hearts bounce on orange rails, green crosses on green rails. Other edges stop the ball.</p><p>The first dog you touch gets the question. Pick its meaning to earn 8 points toward that dog’s goal. Fill both meters before time runs out.</p>",
       );
       break;
     case "select":
@@ -447,11 +541,13 @@ function decodeAction(action, i, j) {
       g.running = true;
       if (g.target != null) encounter(g, g.dogs[g.target]);
       drawSlots();
-      tellDecode("Tap a dog, then hold a bell and slide to an orb.");
+      tellDecode(
+        "Drag from a bell to aim. Release to launch, then pick a meaning.",
+      );
       runDecode(g);
       break;
     case "dog":
-      if (g.paused || g.flying || g.dogs[i].hit) return;
+      if (g.question || g.paused || g.flying || g.dogs[i].hit) return;
       if (g.holding) return;
       g.target = i;
       encounter(g, g.dogs[i]);
@@ -459,7 +555,7 @@ function decodeAction(action, i, j) {
       tellDecode(
         (g.dogs[i].label || decodeCards[g.dogs[i].id].behavior) +
           (g.running
-            ? " · Hold a bell to choose a meaning"
+            ? " · Drag from a bell to aim"
             : " · Place both bells, then start"),
       );
       break;
@@ -488,6 +584,11 @@ function cancelBell() {
   if (!bellGesture) return;
   bellGesture.round.holding = false;
   bellGesture.layer.remove();
+  const meter = app.querySelector(".power meter");
+  if (meter) {
+    meter.value = 0;
+    meter.nextElementSibling.textContent = "0%";
+  }
   bellGesture = null;
 }
 function pointOnBoard(e) {
@@ -508,45 +609,88 @@ function candidateIds(type, id) {
   if (pool.includes(id)) picks[Math.floor(Math.random() * 3)] = id;
   return picks;
 }
-function openFan(a) {
-  const g = a.round;
-  const [x, y] = bellPositions[a.slot];
-  if (g.target == null) {
-    let nearest = Infinity;
-    g.dogs.forEach((dog, i) => {
-      const distance = Math.hypot(dog.x - x, dog.y - y);
-      if (!dog.hit && distance < nearest) {
-        nearest = distance;
-        g.target = i;
-      }
-    });
-  }
-  const dog = g.dogs[g.target];
-  encounter(g, dog);
-  moveDogs(g, 0);
-  const angle = Math.atan2(dog.y - y, dog.x - x);
-  const distance = Math.hypot(dog.x - x, dog.y - y);
-  let fanAngle = distance < 235 ? angle + Math.PI : angle;
-  if (y > 400 && Math.sin(fanAngle) > 0.3) fanAngle = -Math.PI / 2;
-  const ids = candidateIds(a.type, dog.id);
-  a.options = ids.map((id, i) => {
-    const theta = fanAngle + (i - 1) * 0.78;
-    return {
-      id,
-      x: x + Math.cos(theta) * 153,
-      y: Math.min(520, y + Math.sin(theta) * 153),
-    };
-  });
-  a.layer.innerHTML =
-    `<div class="d-aim" style="left:${x}px;top:${y}px;width:${distance}px;transform:rotate(${angle}rad)"></div>
- <div class="open-bell" style="left:${x}px;top:${y}px;transform:translate(-50%,-50%) rotate(${angle + Math.PI / 2}rad)"><span>${a.type ? "✚" : "♥"}</span></div>` +
-    a.options
-      .map(
-        ({ id, x, y }) =>
-          `<div class="d-option" data-choice="${id}" style="left:${x}px;top:${y}px">${dOrb(id)}<small>${decodeCards[id].meaning}</small></div>`,
+// The guide and the moving ball share the same route in board coordinates.
+const rails = [
+  [80, 20, 440, 20, 0],
+  [510, 20, 880, 20, 1],
+  [950, 20, 1310, 20, 0],
+  [20, 75, 20, 267, 1],
+  [20, 295, 20, 486, 0],
+  [1370, 78, 1370, 270, 0],
+  [1370, 301, 1370, 525, 1],
+  [125, 580, 421, 580, 1],
+  [960, 580, 1290, 580, 0],
+];
+const ballColors = ["#ff8b0a", "#88bb32"];
+function drawRails() {
+  return `<svg class="rails" viewBox="0 0 1390 600" aria-hidden="true">${rails.map(([x, y, u, v, t]) => `<g stroke-linecap="round"><path d="M${x} ${y}L${u} ${v}" stroke="#fff0c8" stroke-width="21"/><path d="M${x} ${y}L${u} ${v}" stroke="${ballColors[t]}" stroke-width="16"/><text x="${(x + u) / 2}" y="${(y + v) / 2 + 6}" text-anchor="middle" fill="white" font-size="17">${t ? "✚" : "♥"}</text></g>`).join("")}</svg>`;
+}
+function route(a, e) {
+  const p = pointOnBoard(e);
+  let dx = p.x - a.origin.x,
+    dy = p.y - a.origin.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 18) return null;
+  dx /= distance;
+  dy /= distance;
+  const power = Math.min(1, distance / 220);
+  let left = power * 1620;
+  let [x, y] = bellPositions[a.slot];
+  // Start at the mouth, along the first leg even when the shot banks.
+  x += dx * 38;
+  y += dy * 38;
+  const points = [{ x, y }];
+  while (left > 0.01) {
+    const tx = dx ? ((dx > 0 ? 1370 : 20) - x) / dx : Infinity;
+    const ty = dy ? ((dy > 0 ? 580 : 20) - y) / dy : Infinity;
+    const step = Math.min(tx, ty, left);
+    x += dx * step;
+    y += dy * step;
+    left -= step;
+    points.push({ x, y });
+    if (
+      left < 0.01 ||
+      !rails.some(
+        ([l, t, r, b, k]) =>
+          k === a.type &&
+          x >= l - 0.01 &&
+          x <= r + 0.01 &&
+          y >= t - 0.01 &&
+          y <= b + 0.01,
       )
-      .join("");
-  tellDecode(bellNames[a.type] + " Bell · Slide to a meaning and release");
+    )
+      break;
+    if (tx < ty) dx = -dx;
+    else dy = -dy;
+  }
+  return { points, power };
+}
+function faceRoute(slot, points) {
+  const [a, b] = points;
+  const angle = Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2;
+  const bell = app.querySelector('[data-slot="' + slot + '"] .d-bell');
+  bell.style.transform = "rotate(" + angle + "rad)";
+}
+function showRoute(a, e) {
+  const path = route(a, e),
+    power = path?.power || 0;
+  const meter = app.querySelector(".power meter");
+  meter.value = power;
+  meter.nextElementSibling.textContent = Math.round(power * 100) + "%";
+  if (!path) {
+    a.layer.innerHTML = "";
+    return;
+  }
+  const color = ballColors[a.type],
+    points = path.points;
+  faceRoute(a.slot, points);
+  a.layer.innerHTML = `<svg viewBox="0 0 1390 600"><polyline fill="none" stroke="#ffea99" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 16" points="${points.map((p) => p.x + "," + p.y).join(" ")}"/>${points
+    .slice(1)
+    .map(
+      (p) =>
+        `<circle cx="${p.x}" cy="${p.y}" r="12" fill="${color}" stroke="white" stroke-width="3"/>`,
+    )
+    .join("")}</svg>`;
 }
 document.addEventListener("pointerdown", (e) => {
   const src = e.target.closest(".d-slot,.bell-choice");
@@ -554,6 +698,7 @@ document.addEventListener("pointerdown", (e) => {
     !src ||
     e.button !== 0 ||
     bellGesture ||
+    game.question ||
     game.paused ||
     game.flying ||
     game.finished
@@ -575,14 +720,14 @@ document.addEventListener("pointerdown", (e) => {
     layer,
     placing,
     pointer: e.pointerId,
-    choice: null,
+    origin: pointOnBoard(e),
   };
   src.setPointerCapture(e.pointerId);
   if (placing) {
     layer.innerHTML = '<div class="d-ghost">' + dBell(type) + "</div>";
   } else {
     g.holding = true;
-    openFan(bellGesture);
+    tellDecode("Drag to aim · Longer drag, longer shot");
   }
 });
 document.addEventListener("pointermove", (e) => {
@@ -595,19 +740,7 @@ document.addEventListener("pointermove", (e) => {
     ghost.style.cssText = `left:${x}px;top:${y}px;display:block`;
     return;
   }
-  const option = a.options.find((o) => Math.hypot(x - o.x, y - o.y) < 52);
-  if (option) a.choice = option.id;
-  else if (
-    Math.hypot(x - bellPositions[a.slot][0], y - bellPositions[a.slot][1]) < 58
-  )
-    a.choice = null;
-  a.layer.querySelectorAll(".d-option").forEach((node) => {
-    node.classList.toggle("chosen", Number(node.dataset.choice) === a.choice);
-    node.classList.toggle(
-      "dim",
-      a.choice != null && Number(node.dataset.choice) !== a.choice,
-    );
-  });
+  showRoute(a, e);
 });
 document.addEventListener("pointerup", (e) => {
   const a = bellGesture;
@@ -616,6 +749,7 @@ document.addEventListener("pointerup", (e) => {
   if (
     page !== "game" ||
     game !== a.round ||
+    game.question ||
     game.paused ||
     dialog.open ||
     game.finished
@@ -629,71 +763,135 @@ document.addEventListener("pointerup", (e) => {
     game.selected = a.type;
     if (slot >= 0) setBell(slot, a.type);
     else drawSlots();
-  } else if (a.choice != null) fireMeaning(a);
-  else tellDecode("Hold the bell and slide onto an orb before lifting.");
+  } else {
+    const path = route(a, e);
+    if (!path) return tellDecode("Drag away from the bell to launch.");
+    const ball = document.createElement("div");
+    ball.className = "ball-shot";
+    ball.style.backgroundColor = ballColors[a.type];
+    ball.textContent = a.type ? "✚" : "♥";
+    app.querySelector(".d-board").append(ball);
+    faceRoute(a.slot, path.points);
+    game.flying = { ...path, slot: a.slot, ball, next: 1, ...path.points[0] };
+    tellDecode("");
+    advanceShot(game, 0);
+  }
 });
 for (const event of ["pointercancel", "lostpointercapture"])
   document.addEventListener(event, (e) => {
     if (bellGesture?.pointer === e.pointerId) cancelBell();
   });
 window.addEventListener("blur", cancelBell);
-function fireMeaning(a) {
-  const g = a.round,
-    i = g.target,
-    d = g.dogs[i],
-    card = decodeCards[d.id];
-  const reason = d.label
-    ? "Your card pairs " + d.label + " with " + card.meaning + "."
-    : card.why;
-  const [x, y] = bellPositions[a.slot];
-  const shot = document.createElement("div");
-  shot.className = "d-flight";
-  shot.style.left = x + "px";
-  shot.style.top = y + "px";
-  shot.innerHTML = dOrb(a.choice);
-  app.querySelector(".d-board").append(shot);
-  g.flying = true;
-  const dx = d.x - x,
-    dy = d.y - y - 25;
-  const motion = shot.animate(
-    [
-      { transform: "translate(0,0)" },
-      { transform: `translate(${dx / 2}px,${dy / 2 - 45}px)` },
-      { transform: `translate(${dx}px,${dy}px)` },
-    ],
-    { duration: 380, easing: "ease-out" },
-  );
-  motion.onfinish = () => {
-    shot.remove();
-    g.flying = false;
-    if (game !== g || page !== "game" || g.finished) return;
-    if (a.choice !== d.id) {
-      if (d.thought) {
-        tellDecode("Try again. Listen to the dog and look at its posture.");
-        return;
+function advanceShot(g, dt) {
+  const shot = g.flying;
+  let remaining = dt * (650 + shot.power * 510);
+  while (remaining > 0) {
+    const end = shot.points[shot.next];
+    const length = Math.hypot(end.x - shot.x, end.y - shot.y);
+    const dx = (end.x - shot.x) / length,
+      dy = (end.y - shot.y) / length;
+    const step = Math.min(length, remaining);
+    // Earliest circle entry along this segment, independent of dog array order.
+    let first = Infinity,
+      index = -1;
+    g.dogs.forEach((dog, i) => {
+      if (dog.hit) return;
+      const x = dog.x - shot.x,
+        y = dog.y - 30 - shot.y;
+      const along = x * dx + y * dy,
+        side = x * dy - y * dx;
+      if (Math.abs(side) > 52) return;
+      const half = Math.sqrt(52 ** 2 - side ** 2),
+        entry = Math.max(0, along - half);
+      if (along + half >= 0 && entry <= step && entry < first) {
+        first = entry;
+        index = i;
       }
-      tellDecode(
-        decodeCards[a.choice].meaning +
-          "? " +
-          reason +
-          " Try the " +
-          bellNames[bellFor(d.id)] +
-          " Bell.",
-      );
+    });
+    if (index >= 0) {
+      shot.ball.remove();
+      g.flying = null;
+      askDog(g, index, shot.slot);
       return;
     }
-    d.hit = true;
-    g.target = null;
-    updateThought(g);
-    const node = g.nodes[i];
-    node.className = "d-dog decoded";
-    node.disabled = true;
-    node.innerHTML = dOrb(d.id) + `<em>+8 ${a.type ? "✚" : "♥"}</em>`;
-    g.values[a.type] += 8;
-    app.querySelector(".d-top").outerHTML = dHeader(g);
-    tellDecode(card.meaning + " · " + reason);
-    if (g.values.every((value, t) => value >= g.targets[t])) finishDecode(true);
-  };
+    shot.x += step * dx;
+    shot.y += step * dy;
+    remaining -= step;
+    if (step === length && ++shot.next === shot.points.length) {
+      shot.ball.remove();
+      g.flying = null;
+      tellDecode("Missed! Adjust your angle or drag farther.");
+      return;
+    }
+  }
+  shot.ball.style.left = shot.x + "px";
+  shot.ball.style.top = shot.y + "px";
+}
+function askDog(g, i, slot) {
+  g.target = i;
+  const dog = g.dogs[i];
+  encounter(g, dog);
+  moveDogs(g, 0);
+  const ids = candidateIds(bellFor(dog.id), dog.id);
+  const [x, y] = bellPositions[slot];
+  const board = app.querySelector(".d-board");
+  const fan = document.createElement("div");
+  fan.className = "meaning-fan";
+  fan.setAttribute("role", "group");
+  fan.setAttribute("aria-label", "Choose a meaning");
+  // Keep the fan opposite the hit dog when there is space below.
+  const direction = y < 350 && dog.y < y && Math.abs(dog.x - x) < 225 ? 1 : -1;
+  const source = board.querySelector('[data-slot="' + slot + '"]');
+  source.classList.add("casting");
+  source.querySelector(".d-bell").style.transform =
+    "rotate(" + (direction < 0 ? 180 : 0) + "deg)";
+  const obstacles = [[x, y, 56, 54]];
+  fan.innerHTML = ids
+    .map((id, n) => {
+      const left = x + (n - 1) * 122;
+      const top = y + direction * (n === 1 ? 169 : 109);
+      obstacles.push([left, top + 15, 65, 62]);
+      return btn(
+        dOrb(id) + "<small>" + decodeCards[id].meaning + "</small>",
+        "bell:answer:" + id,
+        "d-option",
+        `style="left:${left}px;top:${top}px"`,
+      );
+    })
+    .join("");
+  board.append(fan);
+  g.question = { i, ids, fan, source, obstacles };
+  updateThought(g);
+  board.classList.add("choosing");
+  const label = dog.label || decodeCards[dog.id].behavior;
+  tellDecode(label + " · Choose a meaning");
+  fan.querySelector("button").focus({ preventScroll: true });
+}
+function answerDog(g, id) {
+  if (!g.question?.ids.includes(id)) return;
+  const i = g.question.i,
+    d = g.dogs[i];
+  g.question.fan.remove();
+  g.question.source.classList.remove("casting");
+  app.querySelector(".d-board").classList.remove("choosing");
+  g.question = null;
+  if (id !== d.id) {
+    tellDecode("Look again at the dog’s posture and try another shot.");
+    return;
+  }
+  const type = bellFor(id),
+    card = decodeCards[id];
+  d.hit = true;
+  g.target = null;
+  updateThought(g);
+  const node = g.nodes[i];
+  node.className = "d-dog decoded";
+  node.disabled = true;
+  node.innerHTML = dOrb(id) + `<em>+8 ${type ? "✚" : "♥"}</em>`;
+  g.values[type] += 8;
+  app.querySelector(".d-top").outerHTML = dHeader(g);
+  tellDecode(card.meaning + " · " + (d.label ? d.label : card.why));
+  if (g.values.every((v, t) => v >= g.targets[t])) finishDecode(true);
 }
 function finishDecode(success) {
   const g = game;

@@ -475,30 +475,78 @@
   touch-action: none;
 }
 .d-bell {
-  display: block;
-  width: 112px;
-  height: 95px;
-  background-position: -697px -704px;
-  clip-path: polygon(
-    49% 2%,
-    59% 4%,
-    60% 20%,
-    77% 28%,
-    94% 66%,
-    100% 76%,
-    91% 87%,
-    59% 91%,
-    51% 98%,
-    41% 93%,
-    6% 86%,
-    3% 73%,
-    19% 36%,
-    39% 20%,
-    40% 7%
-  );
+  --dark: #ba5100;
+  --base: #ff8b0a;
+  --light: #ffe399;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 86px;
+  height: 76px;
+  margin: 10px auto;
+  background:
+    radial-gradient(ellipse at 35% 18%, var(--light), transparent 32%),
+    linear-gradient(
+      90deg,
+      var(--dark),
+      var(--base) 22%,
+      var(--base) 68%,
+      var(--dark)
+    );
+  box-shadow: inset 0 4px 4px #fff7;
+  border-radius: 50% 50% 22% 22% / 70% 70% 22% 22%;
+  filter: drop-shadow(0 5px 4px #311c1044);
+  pointer-events: none;
 }
 .d-bell.type1 {
-  background-position: -935px -704px;
+  --dark: #416b14;
+  --base: #88bb32;
+  --light: #e7ff9d;
+}
+.d-bell b {
+  font: bold 35px/1 system-ui;
+  color: #fff6d9;
+  text-shadow: 0 2px 3px var(--dark);
+  margin-bottom: 9px;
+}
+.d-bell:before,
+.d-bell:after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.d-bell:before {
+  top: -12px;
+  width: 20px;
+  height: 17px;
+  background: radial-gradient(
+    circle at 35% 25%,
+    var(--light),
+    var(--base),
+    var(--dark)
+  );
+}
+.d-bell:after {
+  bottom: -10px;
+  width: 91px;
+  height: 17px;
+  border: 5px solid var(--base);
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    var(--light),
+    var(--dark) 70%
+  );
+  box-shadow:
+    0 0 0 2px var(--light),
+    inset 0 4px 5px #30190077;
+}
+.d-stage .d-slot:has(.d-bell) {
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+.d-slot .d-bell {
+  margin: 0;
 }
 .d-tray {
   position: absolute;
@@ -604,34 +652,6 @@
 .d-ghost {
   display: none;
   filter: drop-shadow(0 5px 12px #ffb846);
-}
-.d-aim {
-  position: absolute;
-  transform-origin: left center;
-  border-top: 7px dotted #ffdf7a;
-  filter: drop-shadow(0 0 5px gold);
-}
-.open-bell {
-  width: 112px;
-  height: 95px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(90deg, #ae4d09, #ffca45 47%, #b85107);
-  border-radius: 12% 12% 52% 52%;
-  box-shadow: 0 0 17px gold;
-  color: #e23419;
-  font-size: 41px;
-}
-.open-bell:before {
-  content: "";
-  position: absolute;
-  width: 122px;
-  height: 31px;
-  top: -15px;
-  border-radius: 50%;
-  background: radial-gradient(#fffc9a, #e88108 48%, #853800);
-  border: 6px solid #ffcf43;
-  box-shadow: 0 0 16px #ffde58;
 }
 .d-option {
   display: grid;
@@ -780,7 +800,7 @@
   position: absolute;
   z-index: 6;
   pointer-events: none;
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, -50%);
   background: #fff9ed;
   color: #123951;
   font-size: 21px;
@@ -801,12 +821,239 @@
   border: 11px solid transparent;
   border-top-color: #fff9ed;
 }
-.dog-thought.below {
-  transform: translateX(-50%);
-}
-.dog-thought.below:after {
+
+.dog-thought[data-position="below"]:after {
   top: auto;
   bottom: 100%;
   border-bottom-color: #fff9ed;
   border-top-color: transparent;
+}
+
+.dog-thought:is([data-position="left"], [data-position="right"]):after {
+  top: calc(50% - 11px);
+  left: 100%;
+  border-color: transparent;
+  border-left: 17px solid #fff9ed;
+}
+.dog-thought[data-position="right"]:after {
+  left: auto;
+  right: 100%;
+  transform: rotate(180deg);
+}
+.guide-tools,
+.power,
+.dog-question,
+.answers {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.guide-tools {
+  height: 58px;
+  padding: 0 8px 8px;
+  font-size: 32px;
+}
+.guide-tools strong {
+  margin-right: auto;
+}
+.d-stage .guide-tools button {
+  width: 46px;
+  height: 44px;
+  font-size: 30px;
+  padding: 0;
+}
+.guide-search svg {
+  display: block;
+  margin: auto;
+}
+#guide-query {
+  width: 100%;
+  height: 46px;
+  border: 2px solid #ceab7c;
+  border-radius: 18px;
+  padding: 6px 14px;
+  font-size: 20px;
+}
+.d-guide:has(#guide-query:not([hidden])) .archive-scroll {
+  height: 429px;
+}
+#guide-results button {
+  width: 100%;
+  margin-bottom: 6px;
+  font-size: 17px;
+}
+.d-stage .show-guide {
+  display: none;
+}
+.wide .d-guide {
+  display: none;
+}
+.wide .show-guide {
+  display: block;
+  position: absolute;
+  left: 14px;
+  top: 826px;
+  height: 65px;
+  font-size: 22px;
+}
+.wide .d-board {
+  left: 9px;
+  transform-origin: 0 0;
+  transform: scale(1.2);
+}
+.wide .d-tray {
+  left: 200px;
+  top: 820px;
+  height: 76px;
+}
+.wide .bell-choice,
+.wide .d-start {
+  height: 70px;
+  font-size: 21px;
+  flex-direction: row;
+}
+.wide .bell-choice {
+  width: 286px;
+}
+.wide .bell-choice .d-bell {
+  scale: 0.59;
+  margin: 0 -20px;
+}
+.wide .d-instruction {
+  line-height: 1.2;
+}
+.bank-key,
+.power {
+  font-size: 20px;
+}
+.bank-key b {
+  font-size: 24px;
+}
+.bank-key i,
+.ball-shot {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  font-style: normal;
+  color: white;
+  background: #ff8b0a;
+  box-shadow:
+    inset 0 -4px 6px #54200038,
+    0 3px 6px #52200030;
+}
+.bank-key i + i {
+  background: #88bb32;
+}
+.power {
+  font-weight: bold;
+  font-size: 24px;
+}
+.power meter {
+  width: 210px;
+  height: 48px;
+}
+.power output {
+  width: 74px;
+}
+.rails,
+.d-layer svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 3px #071b3366);
+}
+.ball-shot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 14;
+  font-size: 20px;
+  border: 2px solid white;
+  pointer-events: none;
+  filter: drop-shadow(0 0 10px gold);
+}
+.d-message:empty {
+  display: none;
+}
+.answers button {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  flex: 1;
+  padding: 16px 4px;
+  font-size: clamp(13px, 2vw, 22px);
+}
+.answers {
+  gap: 8px;
+}
+.dog-question {
+  justify-content: center;
+  font-size: 20px;
+}
+.decoded .d-orb {
+  animation: orb-pop 0.42s ease-out;
+}
+@keyframes orb-pop {
+  0% {
+    scale: 0.4;
+  }
+  60% {
+    scale: 1.32;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+.d-stage .meaning-fan {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+}
+.d-stage .meaning-fan .d-option {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  position: absolute;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+  width: 105px;
+  height: 76px;
+}
+.meaning-fan .d-option small {
+  font-size: 18px;
+  padding: 4px 9px;
+}
+.meaning-fan .d-option:hover .d-orb,
+.meaning-fan .d-option:focus-visible .d-orb {
+  scale: 1.12;
+  outline: 3px solid #ffc24a;
+}
+.choosing .d-dog:not(.targeted),
+.choosing .d-slot:not(.casting) {
+  opacity: 0.32;
+  pointer-events: none;
+}
+.choosing .casting {
+  filter: drop-shadow(0 0 12px #ffd568);
+}
+.choosing .dog-thought {
+  z-index: 16;
+}
+.choosing .d-message {
+  bottom: 8px;
+  font-size: 22px;
+}
+.choosing .d-slot {
+  pointer-events: none;
+}
+.choosing * {
+  animation-play-state: paused !important;
 }
