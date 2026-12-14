@@ -24,6 +24,7 @@ function action(value) {
   const [a, b, c, d] = value.split(":"),
     n = Number(b),
     j = Number(c);
+  if (a === "bell") return decodeAction(b, j, Number(d));
   switch (a) {
     case "close":
       dialog.close();
@@ -136,6 +137,7 @@ function action(value) {
       break;
     }
     case "challenge":
+      personalBehavior = -1;
       focusChallenge = [];
       challenge();
       break;

@@ -468,6 +468,21 @@ function finishProfileEdit() {
   renderProfile();
 }
 function companionAction(action, i, j) {
+  const inDecode = page === "game" && game.mode === 1;
+  if (inDecode && (action === "health" || action === "meanings")) {
+    game.guide = Number(action === "health");
+    refreshArchive();
+    return;
+  }
+  if (inDecode && action === "options") {
+    modal(
+      "Real-life ratings",
+      "<p>Choose Frequency or Accuracy under a meaning to rate it for " +
+        esc(dogName()) +
+        ".</p>",
+    );
+    return;
+  }
   switch (action) {
     case "main":
     case "health":
@@ -488,7 +503,8 @@ function companionAction(action, i, j) {
       (dogRatings()[i] ||= {})[axis] = j % 10;
       const both = dialog.querySelectorAll("h3").length === 2;
       save();
-      renderProfile();
+      if (inDecode) refreshArchive();
+      else renderProfile();
       if (both) showRatings(i);
       else dialog.close();
       return;

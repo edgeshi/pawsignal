@@ -1,11 +1,3 @@
-const decodeSets = [
-    [0, 2, 1],
-    [5, 5, 5],
-    [6, 3, 6],
-    [7, 7, 1],
-    [4, 0, 4],
-  ],
-  decodeAnswers = [0, 2, 6, 6, 7, 3, 4, 5];
 const scenarioZones = [
   [
     ["Class", "busy classroom", "moves away", 2],

@@ -6,10 +6,29 @@ function focusModal(kind) {
     `<p>Pick up to four to prioritize for this level.</p>${choices(names, "toggle:" + kind, f[kind])}`,
   );
 }
+let personalBehavior = -1;
 function challenge() {
+  const custom = data.custom
+    .map((entry, i) =>
+      entry.type === 0
+        ? btn(
+            esc(entry.name),
+            "bell:personal:" + i,
+            personalBehavior === i ? "selected" : "",
+          )
+        : "",
+    )
+    .join("");
+  const picker = custom
+    ? `<h3>My behavior cards</h3><div class="row">${custom}</div><p>Select a card to pair it with the first meaning you choose.</p>`
+    : "";
   modal(
     "Personalized Challenge",
-    `<p>Select the meaning orbs you want to practice.</p>${choices(orbs, "challengeorb", focusChallenge)}<p>${btn("Start Challenge", "startchallenge", "primary", focusChallenge.length ? "" : "disabled")}</p>`,
+    `<p>Choose up to three meanings to practice.</p>${choices(
+      decodeCards.map((c) => c.meaning),
+      "challengeorb",
+      focusChallenge,
+    )}${picker}<p>${btn("Start Challenge", "startchallenge", "primary", focusChallenge.length ? "" : "disabled")}</p>`,
   );
 }
 function routine() {

@@ -1,26 +1,8 @@
 function start(mode) {
   dialog.close();
   let zones = [];
-  if (mode === 1) {
-    const ids = focusChallenge.length
-      ? focusChallenge.map((o) => Math.max(0, decodeAnswers.indexOf(o)))
-      : [
-          decodeSets[domain][level],
-          decodeSets[domain][(level + 1) % 3],
-          decodeSets[domain][(level + 2) % 3],
-        ];
-    zones = [
-      {
-        name: domains[domain],
-        dogs: ids.map((b, i) => ({
-          b,
-          answer: focusChallenge[i] ?? decodeAnswers[b],
-          hit: false,
-        })),
-        slots: [null, null, null],
-      },
-    ];
-  } else if (mode === 2) {
+  if (mode === 1) return startDecode();
+  if (mode === 2) {
     const order = [0, 1, 2],
       f = focus().orb;
     zones = order.map((j, i) => {
@@ -90,6 +72,7 @@ const clock = (t) =>
     .padStart(2, "0")}:${(t % 60).toString().padStart(2, "0")}`;
 const path = `<svg class="path" viewBox="0 0 600 410" preserveAspectRatio="none" aria-hidden="true"><path d="M-30 318 C 125 390 210 244 109 224 S 65 101 222 115 S 451 204 492 139 S 535 235 450 267 S 402 363 635 323" fill="none" stroke="#589c8d" stroke-opacity=".42" stroke-width="62" transform="translate(0 18)"/><path d="M-30 318 C 125 390 210 244 109 224 S 65 101 222 115 S 451 204 492 139 S 535 235 450 267 S 402 363 635 323" fill="none" stroke="#ffedcc" stroke-width="57"/><path d="M-30 318 C 125 390 210 244 109 224 S 65 101 222 115 S 451 204 492 139 S 535 235 450 267 S 402 363 635 323" fill="none" stroke="#83b9ab" stroke-width="2" stroke-dasharray="12 12"/></svg>`;
 function renderGame() {
+  if (game.mode === 1) return renderDecode();
   const g = game,
     m = g.mode;
   const labels =

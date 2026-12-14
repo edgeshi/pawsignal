@@ -1,6 +1,7 @@
 setInterval(() => {
   if (page !== "game" || !game.running || game.paused || dialog.open) return;
   const g = game;
+  if (g.mode === 1) return;
   g.time--;
   const clockEl = document.querySelector("#clock");
   if (clockEl) clockEl.textContent = "◷ " + clock(g.time);
