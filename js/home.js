@@ -61,14 +61,14 @@ function render() {
           263,
           100,
           name,
-          ["profile", "library:0", "notes", "progress"][i],
+          ["profile", "collections", "notes", "progress"][i],
         );
       },
     );
     html +=
       hot(89, 719, 342, 175, "Daily Goal", "daily") +
-      hot(438, 725, 601, 161, "Park Play: Read & Respond", "recommend") +
-      hot(1045, 733, 432, 148, "Recommended Cards / Orbs", "daily") +
+      hot(438, 725, 601, 161, "Park Play: Read & Respond", "daily") +
+      hot(1045, 733, 432, 148, "Recommended Cards / Orbs", "collections") +
       hot(1490, 753, 122, 117, "Play Recommended Level", "recommend");
   } else if (page === "decode") {
     html += hot(32, 9, 84, 86, "Home", "go:home");

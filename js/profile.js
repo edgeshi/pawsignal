@@ -1,3 +1,4 @@
+let fromHomeCollection = false;
 let profileView = "profile";
 const companion = (data.companion ||= {
   ratings: {},
@@ -120,6 +121,8 @@ function personalize(text) {
   return esc(text.replaceAll("Milo", dogName()));
 }
 function frame(x, y, w, h) {
+  if (profileView === "responses")
+    return `left:${100*x/1448}%;top:${100*y/1086}%;width:${100*w/1448}%;height:${100*h/1086}%`;
   const main = profileView === "profile";
   return `left:${(100 * x) / (main ? 1722 : 1721)}%;top:${(100 * y) / (main ? 913 : 914)}%;width:${(100 * w) / (main ? 1722 : 1721)}%;height:${(100 * h) / (main ? 913 : 914)}%`;
 }
@@ -134,7 +137,31 @@ function tap(x, y, w, h, label, action, content = "", style = "") {
 function patch(x, y, w, h, text, cls = "") {
   return `<div class="p-label ${cls}" style="${frame(x, y, w, h)}">${text}</div>`;
 }
+function renderResponses() {
+  let html = tap(24,5,74,68,"Back",fromHomeCollection ? "profileback" : "companion:main")
+    + tap(950,5,251,68,"7-Day Streak","streak")
+    + tap(1203,5,67,68,"Notifications","notifications")
+    + tap(1272,5,66,68,"Settings","settings")
+    + tap(1345,3,83,74,"Profile","companion:main");
+  if(dogName()!=="Milo"){
+    const name=esc(dogName());
+    html+=patch(185,42,700,31,"Choose how to respond when "+name+" wants to play.")
+      +patch(310,115,570,61,"For "+name+" · Wants play")
+      +patch(963,115,403,61,"Real-life ratings with "+name);
+  }
+  responses.slice(0,6).forEach((name,i)=>{
+    const id=12+i, x=[157,591,1025][Math.floor(i/2)], y=i%2?916:547;
+    html+=tap(x-24,y-225,315,219,name,"companion:both:"+id);
+    ["Frequency","Usefulness"].forEach((label,axis)=>{
+      const changed=dogName()!=="Milo"||dogRatings()[id]?.[axis]!=null;
+      html+=tap(x,y+axis*46,267,40,name+" "+label,"companion:rate:"+id+":"+axis,
+        changed?label+"　"+(score(id,axis)||"–")+"/5":"","rating "+(changed?"filled":""));
+    });
+  });
+  app.innerHTML=`<main class="screen"><div class="scene companion" style="width:min(100vw,133.33333dvh);aspect-ratio:1448/1086;background-image:url('assets/response-collection.webp')">${html}</div></main>`;
+}
 function renderProfile() {
+  if (profileView === "responses") return renderResponses();
   const main = profileView === "profile",
     response = profileView === "responses";
   const width = main ? 1722 : 1721,
@@ -145,7 +172,7 @@ function renderProfile() {
       ? "assets/responses.webp"
       : "assets/meanings.webp";
   let html =
-    tap(28, 7, 88, 82, "Back", main ? "profileback" : "companion:main") +
+    tap(28, 7, 88, 82, "Back", main || fromHomeCollection ? "profileback" : "companion:main") +
     tap(1145, 10, 272, 77, "7-Day Streak", "streak") +
     tap(1422, 10, 78, 76, "Notifications", "notifications") +
     tap(1503, 8, 83, 80, "Settings", "settings") +
@@ -488,6 +515,7 @@ function companionAction(action, i, j) {
     case "health":
     case "meanings":
     case "responses":
+      if(action==="main") fromHomeCollection=false;
       profileView = action === "main" ? "profile" : action;
       dialog.close();
       renderProfile();

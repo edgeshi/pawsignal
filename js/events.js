@@ -70,16 +70,29 @@ function action(value) {
       if (stage === 2 || !locked()) start(stage);
       break;
     case "recommend":
-      scenario = 1;
+    case "daily":
+      if (page !== "home" && a === "daily") {
+        modal("Daily Goal", `<h3>Park Play: Read & Respond</h3>${btn("Play Recommended Level", "recommend", "primary")}`);
+        break;
+      }
+      dialog.close();
+      scenario = scenarios.indexOf("Play & Exercise");
       level = 0;
       stage = 3;
-      start(3);
+      routineIndex = -1;
+      focusChallenge = [];
+      if (a === "recommend") return action("play");
+      go("hub");
       break;
-    case "daily":
-      modal(
-        "Daily Goal",
-        `<p>Complete today’s challenge.</p><h3>Park Play: Read & Respond</h3>${btn("Play Recommended Level", "recommend", "primary")}`,
-      );
+    case "collections":
+      modal("Card & Orb Library", `<div class="row">${btn("Behavior Models & Meaning Orbs", "collection:meanings", "primary")}${btn("Response Cards", "collection:responses", "primary")}</div>`);
+      break;
+    case "collection":
+      dialog.close();
+      profileBack = "home";
+      profileView = b;
+      fromHomeCollection = true;
+      go("profile");
       break;
     case "streak":
       modal(
@@ -246,6 +259,7 @@ function action(value) {
       break;
     }
     case "profile":
+      fromHomeCollection = false;
       if (page !== "profile") profileBack = page;
       profileView = "profile";
       dialog.close();
@@ -255,6 +269,8 @@ function action(value) {
       companionAction(b, j, Number(d));
       break;
     case "profileback":
+      fromHomeCollection = false;
+      profileView = "profile";
       go(profileBack);
       break;
     case "outfit":
